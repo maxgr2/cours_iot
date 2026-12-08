@@ -25,6 +25,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <inttypes.h>
+#include "ztimer.h"
+#include "cayenne_lpp.h"
+
+#include "saul.h"
+// #include "/home/xoum/github/RIOT-OS/RIOT/drivers/include/lpsxxx.h"
+#include "lpsxxx.h"
+
 
 #include "thread.h"
 #include "shell.h"
@@ -35,7 +42,7 @@
 #include "net/lora.h"
 
 #include "board.h"
-
+#include "xtimer.h"
 #include "sx127x_internal.h"
 #include "sx127x_params.h"
 #include "sx127x_netdev.h"
@@ -53,10 +60,12 @@
 static char stack[SX127X_STACKSIZE];
 static kernel_pid_t _recv_pid;
 
-static char message[52];
+static char message[51];
 static sx127x_t sx127x;
+static lpsxxx_t lps22hb_dev;
 
-static char* repeteur[3][52];
+
+static char repeteur[3][51];
 static int flag_repeteur=0;
 
 int lora_setup_cmd(int argc, char **argv)
@@ -242,6 +251,60 @@ int register_cmd(int argc, char **argv)
     return 0;
 }
 
+
+int send_temp(int argc, char **argv)
+{
+    (void) argv;
+    if (argc <= 1) {
+        puts("usage: send <payload>");
+        return -1;
+    }
+    
+    lpsxxx_enable(&lps22hb_dev);
+    ztimer_sleep(ZTIMER_SEC, 1); /* wait a bit for the measurements to complete */
+    /* Get temperature in degrees celsius */
+    uint16_t _pres;
+    int16_t _temp;
+    lpsxxx_read_temp(&lps22hb_dev, &_temp);
+    float temperature = _temp / 100;
+    lpsxxx_read_pres(&lps22hb_dev, &_pres);
+    float pressure = _pres;
+    lpsxxx_disable(&lps22hb_dev);
+    printf("[lps22hb] get temperature=%f pressure=%f\n", temperature, pressure);
+
+    cayenne_lpp_t lpp = { 0 };
+    cayenne_lpp_add_temperature(&lpp, 3, temperature);
+
+    message[0]=(uint8_t)NOTRE_ID;
+    message[1]=(uint8_t)atoi(argv[1]);//id recepteur
+    message[2]=0;//nb saut
+    message[3]=(uint8_t)atoi(argv[2]);//nb saut max
+    message[4]=0;//mode d'écoute
+    message[5]=(uint8_t)sizeof(lpp);
+    //strcpy(&message[6],(char *)&lpp);
+    memcpy(message+6, &lpp, sizeof(lpp));
+    for (int i=0;i<(uint8_t)strlen(argv[3])+6;i++){
+                printf("message:%02x\n",message[i]);
+
+    }
+    iolist_t iolist = {
+            .iol_base = message,
+        .iol_len = (sizeof(lpp) + 7)
+    };
+    netdev_t *netdev = &sx127x.netdev;
+
+    if (netdev->driver->send(netdev, &iolist) == -ENOTSUP) {
+        puts("Cannot send: radio is still transmitting");
+    }
+    
+    cayenne_lpp_reset(&lpp);
+
+
+    return 0;
+}
+
+
+
 int send_cmd(int argc, char **argv)
 {
     if (argc <= 1) {
@@ -256,13 +319,14 @@ int send_cmd(int argc, char **argv)
     message[4]=0;//mode d'écoute
     message[5]=(uint8_t)strlen(argv[3]);
     strcpy(&message[6],argv[3]);
+    message[strlen(argv[3])+7]='\0';
     for (int i=0;i<(uint8_t)strlen(argv[3])+6;i++){
                 printf("message:%02x\n",message[i]);
 
     }
     iolist_t iolist = {
             .iol_base = message,
-        .iol_len = (strlen(argv[3]) + 6)
+        .iol_len = (strlen(argv[3]) + 7)
     };
     netdev_t *netdev = &sx127x.netdev;
 
@@ -513,21 +577,23 @@ static void _event_cb(netdev_t *dev, netdev_event_t event)
                 printf("\n");
             }else{
                 //int types_messages=message[4];
-                if (repeteur[flag_repeteur][0]==message[0] && repeteur[flag_repeteur][1]==message[1] && strcmp(message[3],repeteur[flag_repeteur][3])){
-                    printf("on en reemet pas deja emis une fois");
+                if (repeteur[flag_repeteur][0]==message[0] && repeteur[flag_repeteur][1]==message[1] && strcmp(message+3,repeteur[flag_repeteur]+3)){
+                    printf("on en reemet pas deja emis une fois\n");
                 }
                 else{
                 message[2]=nb_saut+1;
                 iolist_t iolist = {
                     .iol_base = message,
-                    .iol_len = (tailles_du_messages + 1)
+                    .iol_len = (tailles_du_messages + 6)
                 };
                 netdev_t *netdev = &sx127x.netdev;
+                ztimer_sleep(ZTIMER_MSEC, rand()%500);
 
                 if (netdev->driver->send(netdev, &iolist) == -ENOTSUP) {
                     puts("Cannot send: radio is still transmitting");
                 }
-                listen_cmd();//les argc, argv ne servent à rien dans cette fonction
+                char *b[]={"mots"};
+                listen_cmd(0,b);//les argc, argv ne servent à rien dans cette fonction
                 strcpy(repeteur[flag_repeteur],message);
                 flag_repeteur=(flag_repeteur+1)%3;
             }
@@ -553,6 +619,7 @@ static void _event_cb(netdev_t *dev, netdev_event_t event)
             break;
         }
     }
+}
 }
 
 void *_recv_thread(void *arg)
@@ -650,6 +717,7 @@ static const shell_command_t shell_commands[] = {
     { "send",     "Send raw payload string",                 send_cmd },
     { "listen",   "Start raw payload listener",              listen_cmd },
     { "reset",    "Reset the sx127x device",                 reset_cmd },
+    { "send_temp", "envoie la température", send_temp},
     { NULL, NULL, NULL }
 };
 

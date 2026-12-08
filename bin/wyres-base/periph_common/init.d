@@ -67,6 +67,7 @@
  /home/xoum/github/RIOT-OS/RIOT/cpu/stm32/include/clk/clk_conf.h \
  /home/xoum/github/RIOT-OS/RIOT/cpu/stm32/include/clk/l0l1/cfg_clock_default.h \
  /home/xoum/github/RIOT-OS/RIOT/cpu/stm32/include/clk/cfg_clock_common_lx_u5_wx.h \
+ /home/xoum/github/RIOT-OS/RIOT/drivers/include/periph/i2c.h \
  /home/xoum/github/RIOT-OS/RIOT/drivers/include/periph/spi.h \
  /home/xoum/github/RIOT-OS/RIOT/sys/include/endian.h \
  /usr/include/newlib/errno.h /usr/include/newlib/sys/errno.h \
@@ -147,6 +148,7 @@
 /home/xoum/github/RIOT-OS/RIOT/cpu/stm32/include/clk/clk_conf.h:
 /home/xoum/github/RIOT-OS/RIOT/cpu/stm32/include/clk/l0l1/cfg_clock_default.h:
 /home/xoum/github/RIOT-OS/RIOT/cpu/stm32/include/clk/cfg_clock_common_lx_u5_wx.h:
+/home/xoum/github/RIOT-OS/RIOT/drivers/include/periph/i2c.h:
 /home/xoum/github/RIOT-OS/RIOT/drivers/include/periph/spi.h:
 /home/xoum/github/RIOT-OS/RIOT/sys/include/endian.h:
 /usr/include/newlib/errno.h:

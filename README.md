@@ -7,6 +7,8 @@ make
 make BOARD=wyres-base DRIVER=sx1272 -j 16
 ```
 
+# send_temp permet d'envoyer la température de la carte
+
 ## Usage
 
 In term type help to see commands
