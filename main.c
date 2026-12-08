@@ -56,6 +56,9 @@ static kernel_pid_t _recv_pid;
 static char message[52];
 static sx127x_t sx127x;
 
+static char* repeteur[3][52];
+static int flag_repeteur=0;
+
 int lora_setup_cmd(int argc, char **argv)
 {
 
@@ -510,6 +513,10 @@ static void _event_cb(netdev_t *dev, netdev_event_t event)
                 printf("\n");
             }else{
                 //int types_messages=message[4];
+                if (repeteur[flag_repeteur][0]==message[0] && repeteur[flag_repeteur][1]==message[1] && strcmp(message[3],repeteur[flag_repeteur][3])){
+                    printf("on en reemet pas deja emis une fois");
+                }
+                else{
                 message[2]=nb_saut+1;
                 iolist_t iolist = {
                     .iol_base = message,
@@ -520,6 +527,9 @@ static void _event_cb(netdev_t *dev, netdev_event_t event)
                 if (netdev->driver->send(netdev, &iolist) == -ENOTSUP) {
                     puts("Cannot send: radio is still transmitting");
                 }
+                listen_cmd();//les argc, argv ne servent à rien dans cette fonction
+                strcpy(repeteur[flag_repeteur],message);
+                flag_repeteur=(flag_repeteur+1)%3;
             }
             //send_cmd()
 
